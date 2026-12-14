@@ -1,0 +1,39 @@
+name: publish
+# Builds and pushes the Docker Hub images tensorust/throng and tensorust/us-restricted-parties (linux/amd64, linux/arm64).
+# Bump the versions below when a new release is out; the run happens on GitHub, nothing runs locally.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+env:
+  THRONG_VERSION: "0.5.0"
+  URP_VERSION: "0.8.3"
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: throng
+          platforms: linux/amd64,linux/arm64
+          build-args: THRONG_VERSION=${{ env.THRONG_VERSION }}
+          push: true
+          tags: tensorust/throng:${{ env.THRONG_VERSION }},tensorust/throng:latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: us-restricted-parties
+          platforms: linux/amd64,linux/arm64
+          build-args: URP_VERSION=${{ env.URP_VERSION }}
+          push: true
+          tags: tensorust/us-restricted-parties:${{ env.URP_VERSION }},tensorust/us-restricted-parties:latest
+      - name: Smoke test
+        run: |
+          docker run --rm tensorust/throng:${{ env.THRONG_VERSION }} --version
+          docker run --rm tensorust/us-restricted-parties:${{ env.URP_VERSION }} --version
